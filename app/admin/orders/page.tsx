@@ -1,0 +1,16 @@
+import { CircleDollarSign, Download } from "lucide-react";
+import { prisma } from "@/lib/prisma";
+
+const demoOrders = [
+  { no: "SF202606220018", user: "linxiao@example.com", product: "月度会员", amount: 29, provider: "微信支付", status: "已支付", paidAt: "2026-06-22 09:21" },
+  { no: "SF202606220017", user: "mia@example.com", product: "30 次生成包", amount: 30, provider: "支付宝", status: "已支付", paidAt: "2026-06-22 08:46" },
+  { no: "SF202606210112", user: "zhoumo@example.com", product: "年度会员", amount: 199, provider: "微信支付", status: "已支付", paidAt: "2026-06-21 22:13" },
+  { no: "SF202606210111", user: "xuyuan@example.com", product: "10 次生成包", amount: 12, provider: "支付宝", status: "已退款", paidAt: "2026-06-21 20:05" },
+];
+
+export default async function AdminOrdersPage() {
+  const orders = prisma ? await prisma.order.findMany({ include: { user: true }, orderBy: { createdAt: "desc" }, take: 100 }) : null;
+  const rows = orders?.map((order) => ({ no: order.orderNo, user: order.user.email, product: order.productName, amount: order.amount / 100, provider: order.provider, status: order.status === "PAID" ? "已支付" : order.status === "REFUNDED" ? "已退款" : "待支付", paidAt: (order.paidAt || order.createdAt).toLocaleString("zh-CN") })) || demoOrders;
+  const paid = rows.filter((row) => row.status === "已支付").reduce((sum, row) => sum + row.amount, 0);
+  return <div className="mx-auto max-w-[1400px]"><div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end"><div><h1 className="font-display text-3xl font-black">收入与订单</h1><p className="mt-2 text-sm text-[#706b64]">核对会员和次数包订单，查看实际支付状态。</p></div><button className="btn-secondary !py-2.5 text-sm"><Download size={16} /> 导出订单</button></div><div className="mt-7 grid gap-5 sm:grid-cols-3"><div className="rounded-[18px] border-2 border-[#1f1d1a] bg-white p-5"><div className="text-xs font-bold text-[#706b64]">已支付收入</div><div className="font-display mt-2 text-3xl font-black">¥{paid.toFixed(2)}</div></div><div className="rounded-[18px] border-2 border-[#1f1d1a] bg-white p-5"><div className="text-xs font-bold text-[#706b64]">订单总数</div><div className="font-display mt-2 text-3xl font-black">{rows.length}</div></div><div className="rounded-[18px] border-2 border-[#1f1d1a] bg-[#ffd75a] p-5"><div className="flex items-center gap-2 text-xs font-bold text-[#706b64]"><CircleDollarSign size={15} /> 客单价</div><div className="font-display mt-2 text-3xl font-black">¥{(paid / Math.max(rows.length, 1)).toFixed(2)}</div></div></div><div className="mt-6 overflow-hidden rounded-[20px] border-2 border-[#1f1d1a] bg-white"><div className="overflow-x-auto"><table className="admin-table w-full whitespace-nowrap"><thead><tr><th>订单号</th><th>用户</th><th>商品</th><th>金额</th><th>支付渠道</th><th>状态</th><th>支付时间</th></tr></thead><tbody>{rows.map((order) => <tr key={order.no}><td className="font-mono text-xs">{order.no}</td><td>{order.user}</td><td className="font-black">{order.product}</td><td className="font-black">¥{order.amount.toFixed(2)}</td><td>{order.provider}</td><td><span className={`rounded-full px-2.5 py-1 text-xs font-black ${order.status === "已支付" ? "bg-[#ccebdc] text-[#226e4d]" : order.status === "已退款" ? "bg-[#eee8df] text-[#706b64]" : "bg-[#fff0bb]"}`}>{order.status}</span></td><td className="text-[#706b64]">{order.paidAt}</td></tr>)}</tbody></table></div></div></div>;
+}

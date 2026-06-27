@@ -1,0 +1,156 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum MembershipStatus {
+  ACTIVE
+  EXPIRED
+  CANCELLED
+}
+
+enum GenerationStatus {
+  QUEUED
+  PLANNING
+  GENERATING
+  COMPLETED
+  FAILED
+}
+
+enum OrderStatus {
+  PENDING
+  PAID
+  CANCELLED
+  REFUNDED
+}
+
+enum PromptType {
+  FALLBACK
+  STYLE
+}
+
+model User {
+  id           String       @id @default(cuid())
+  email        String       @unique
+  name         String?
+  passwordHash String
+  role         Role         @default(USER)
+  credits      Int          @default(0)
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+  membership   Membership?
+  generations  Generation[]
+  orders       Order[]
+  dailyUsage   DailyUsage[]
+}
+
+model Membership {
+  id         String           @id @default(cuid())
+  userId     String           @unique
+  user       User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plan       String
+  status     MembershipStatus @default(ACTIVE)
+  startsAt   DateTime         @default(now())
+  expiresAt  DateTime
+  dailyLimit Int              @default(10)
+  textLimit  Int              @default(5000)
+  createdAt  DateTime         @default(now())
+  updatedAt  DateTime         @updatedAt
+}
+
+model DailyUsage {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  date      String
+  count     Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, date])
+}
+
+model Generation {
+  id             String           @id @default(cuid())
+  userId         String
+  user           User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sourceText     String           @db.Text
+  title          String?
+  styleKey       String
+  panelCount     Int
+  aspectRatio    String           @default("1:1")
+  status         GenerationStatus @default(QUEUED)
+  consumedSource String?
+  error          String?          @db.Text
+  createdAt      DateTime         @default(now())
+  completedAt    DateTime?
+  images         ComicImage[]
+
+  @@index([userId, createdAt])
+}
+
+model ComicImage {
+  id           String     @id @default(cuid())
+  generationId String
+  generation   Generation @relation(fields: [generationId], references: [id], onDelete: Cascade)
+  order        Int
+  url          String     @db.Text
+  storageKey   String?
+  prompt       String     @db.Text
+  createdAt    DateTime   @default(now())
+
+  @@unique([generationId, order])
+}
+
+model Order {
+  id              String      @id @default(cuid())
+  userId          String
+  user            User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  orderNo         String      @unique
+  type            String
+  productName     String
+  amount          Int
+  currency        String      @default("CNY")
+  credits         Int         @default(0)
+  status          OrderStatus @default(PENDING)
+  provider        String
+  providerOrderId String?
+  createdAt       DateTime    @default(now())
+  paidAt          DateTime?
+
+  @@index([userId, createdAt])
+}
+
+model PromptTemplate {
+  id        String     @id @default(cuid())
+  key       String     @unique
+  name      String
+  type      PromptType
+  styleKey  String?
+  content   String     @db.Text
+  enabled   Boolean    @default(true)
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+}
+
+model CaseStudy {
+  id        String   @id @default(cuid())
+  title     String
+  imageUrl  String   @db.Text
+  storageKey String?
+  prompt    String   @db.Text
+  styleKey  String
+  sortOrder Int      @default(0)
+  published Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
